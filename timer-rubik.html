@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Timer Rubik</title>
+<style>
+:root{
+  --bg:#1f4fd6; --bg2:#173ba3; --pad:#ffd21f; --pad-edge:#c99a00; --ink:#0d2466; --text:#ffffff;
+  --muted:#bcd0ff; --hold:#ff4d4d; --go:#34d27b;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#17389a; --bg2:#0f2670; --pad:#f5c518; --pad-edge:#b58a00; --muted:#a9c0f5; }
+}
+:root[data-theme="dark"]{ --bg:#17389a; --bg2:#0f2670; --pad:#f5c518; --pad-edge:#b58a00; --muted:#a9c0f5; }
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:"Trebuchet MS","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(120% 120% at 50% 40%,var(--bg),var(--bg2))}
+#app{height:100%;display:flex;align-items:stretch;gap:2.5vw;padding:3vh 3vw;
+  padding-left:max(3vw,env(safe-area-inset-left,0px));padding-right:max(3vw,env(safe-area-inset-right,0px))}
+.pad{flex:0 0 27%;border:0;border-radius:6vmin;background:var(--pad);color:var(--ink);
+  box-shadow:0 1.6vmin 0 var(--pad-edge),0 3vmin 4vmin rgba(0,0,0,.28);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;
+  font:inherit;font-weight:800;font-size:clamp(11px,3.4vh,22px);transform:translateY(0);
+  transition:transform .08s,box-shadow .08s,background .12s;cursor:pointer;touch-action:none}
+.pad svg{width:50%;max-height:55%;fill:currentColor;opacity:.9}
+.pad.on{transform:translateY(1.2vmin);box-shadow:0 .4vmin 0 var(--pad-edge),0 1vmin 2vmin rgba(0,0,0,.28)}
+[data-s="holding"] .pad.on{background:var(--hold)}
+[data-s="ready"] .pad.on{background:var(--go)}
+#mid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:1vh 0}
+#status{font-size:clamp(13px,4.2vh,26px);font-weight:700;color:var(--muted);min-height:1.3em}
+[data-s="holding"] #status{color:#ff9a9a}
+[data-s="ready"] #status{color:var(--go)}
+#time{font-size:min(30vh,15vw);font-weight:900;line-height:1;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+[data-s="holding"] #time{color:#ff9a9a}
+[data-s="ready"] #time{color:var(--go)}
+#stats{display:flex;gap:4vw;font-size:clamp(12px,3.6vh,22px);color:var(--muted)}
+#stats b{display:block;color:var(--text);font-size:1.5em;font-variant-numeric:tabular-nums}
+#tools{display:flex;gap:2vw}
+#tools button{font:inherit;font-size:clamp(11px,3vh,18px);font-weight:700;color:var(--text);
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:99px;padding:.5em 1.1em;cursor:pointer}
+#tools button:focus-visible{outline:3px solid var(--pad);outline-offset:2px}
+[data-s="running"] #tools,[data-s="holding"] #tools,[data-s="ready"] #tools{visibility:hidden}
+#rot{display:none;position:fixed;inset:0;z-index:9;background:var(--bg2);color:var(--text);
+  flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;padding:24px;font-size:20px;font-weight:700}
+#rot svg{width:90px;fill:none;stroke:var(--pad);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;animation:tilt 2.2s ease-in-out infinite}
+@keyframes tilt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){#rot{display:flex}}
+@media (prefers-reduced-motion:reduce){#rot svg{animation:none}}
+</style>
+</head>
+<body data-s="idle">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="hand" viewBox="0 0 64 64">
+    <rect x="13" y="8" width="8" height="28" rx="4"/><rect x="23" y="3" width="8" height="32" rx="4"/>
+    <rect x="33" y="5" width="8" height="30" rx="4"/><rect x="43" y="12" width="8" height="24" rx="4"/>
+    <rect x="11" y="28" width="42" height="30" rx="15"/>
+    <rect x="2" y="30" width="9" height="22" rx="4.5" transform="rotate(-35 6 41)"/>
+  </symbol>
+</svg>
+
+<div id="app">
+  <button class="pad" id="L" aria-label="Tombol kiri"><svg><use href="#hand"/></svg>KIRI</button>
+  <div id="mid">
+    <div id="status">Tahan kedua tombol untuk bersiap</div>
+    <div id="time">0.00</div>
+    <div id="stats">
+      <div>Terbaik<b id="best">-</b></div>
+      <div>Rata-rata 5<b id="ao5">-</b></div>
+      <div>Jumlah<b id="cnt">0</b></div>
+    </div>
+    <div id="tools">
+      <button id="fs" type="button">Layar penuh</button>
+      <button id="clr" type="button">Hapus riwayat</button>
+    </div>
+  </div>
+  <button class="pad" id="R" aria-label="Tombol kanan"><svg style="transform:scaleX(-1)"><use href="#hand"/></svg>KANAN</button>
+</div>
+
+<div id="rot" role="alert">
+  <svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="5"/><path d="M30 52h4"/></svg>
+  <div>Putar HP kamu ke mode landscape</div>
+</div>
+
+<script>
+(function(){
+  var body=document.body, timeEl=document.getElementById('time'), statusEl=document.getElementById('status');
+  var state='idle', down={L:false,R:false}, lock=false, holdT=null, t0=0, raf=0, solves=[];
+  var HOLD_MS=300;
+  var MSG={
+    idle:'Tahan kedua tombol untuk bersiap',
+    holding:'Tahan terus...',
+    ready:'Lepas untuk mulai!',
+    running:'Tekan tombol mana saja untuk berhenti',
+    stopped:'Selesai! Tahan kedua tombol untuk ulang'
+  };
+
+  try{ var s=JSON.parse(localStorage.getItem('rubik-solves')||'[]'); if(Array.isArray(s)) solves=s.filter(function(n){return typeof n==='number'}); }catch(e){}
+
+  function fmt(ms){
+    var t=Math.floor(ms/10), cs=t%100, s=Math.floor(t/100), m=Math.floor(s/60); s=s%60;
+    var c=(cs<10?'0':'')+cs;
+    return m>0 ? m+':'+(s<10?'0':'')+s+'.'+c : s+'.'+c;
+  }
+  function set(st){ state=st; body.setAttribute('data-s',st); statusEl.textContent=MSG[st]; }
+  function save(){ try{ localStorage.setItem('rubik-solves',JSON.stringify(solves.slice(-200))); }catch(e){} }
+  function stats(){
+    document.getElementById('cnt').textContent=solves.length;
+    document.getElementById('best').textContent=solves.length?fmt(Math.min.apply(null,solves)):'-';
+    var a='-';
+    if(solves.length>=5){ var l=solves.slice(-5).sort(function(x,y){return x-y}); a=fmt((l[1]+l[2]+l[3])/3); }
+    document.getElementById('ao5').textContent=a;
+  }
+  function tick(){ timeEl.textContent=fmt(performance.now()-t0); raf=requestAnimationFrame(tick); }
+  function start(){ set('running'); t0=performance.now(); raf=requestAnimationFrame(tick); }
+  function stop(){
+    cancelAnimationFrame(raf);
+    var ms=performance.now()-t0; timeEl.textContent=fmt(ms);
+    solves.push(ms); save(); stats(); set('stopped'); lock=true;
+  }
+  function refresh(id){ document.getElementById(id).classList.toggle('on',down[id]); }
+
+  function press(id){
+    down[id]=true; refresh(id);
+    if(state==='running'){ stop(); return; }
+    if(lock) return;
+    if(down.L&&down.R&&(state==='idle'||state==='stopped')){
+      set('holding'); timeEl.textContent='0.00';
+      holdT=setTimeout(function(){ if(state==='holding') set('ready'); },HOLD_MS);
+    }
+  }
+  function release(id){
+    down[id]=false; refresh(id);
+    if(!down.L&&!down.R) lock=false;
+    if(state==='holding'){ clearTimeout(holdT); set(solves.length?'stopped':'idle'); }
+    else if(state==='ready'){ start(); }
+  }
+
+  ['L','R'].forEach(function(id){
+    var el=document.getElementById(id);
+    el.addEventListener('pointerdown',function(e){ e.preventDefault(); try{el.setPointerCapture(e.pointerId)}catch(x){} press(id); });
+    ['pointerup','pointercancel'].forEach(function(ev){ el.addEventListener(ev,function(e){ e.preventDefault(); if(down[id]) release(id); }); });
+    el.addEventListener('contextmenu',function(e){e.preventDefault()});
+  });
+
+  // Cadangan untuk komputer: tahan Spasi (kedua tombol sekaligus)
+  window.addEventListener('keydown',function(e){
+    if(e.code==='Space'&&!e.repeat){ e.preventDefault(); press('L'); press('R'); }
+  });
+  window.addEventListener('keyup',function(e){
+    if(e.code==='Space'){ e.preventDefault(); release('L'); release('R'); }
+  });
+
+  document.getElementById('clr').addEventListener('click',function(){
+    solves=[]; save(); stats(); timeEl.textContent='0.00'; set('idle');
+  });
+  document.getElementById('fs').addEventListener('click',function(){
+    try{
+      var r=document.documentElement.requestFullscreen?document.documentElement.requestFullscreen():null;
+      Promise.resolve(r).then(function(){
+        if(screen.orientation&&screen.orientation.lock) return screen.orientation.lock('landscape');
+      }).catch(function(){});
+    }catch(e){}
+  });
+  document.addEventListener('contextmenu',function(e){e.preventDefault()});
+
+  stats();
+  if(solves.length){ timeEl.textContent=fmt(solves[solves.length-1]); set('stopped'); } else set('idle');
+})();
+</script>
+</body>
+</html>
